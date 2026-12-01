@@ -13,6 +13,13 @@ public class ConfigMigrationManager {
         return Config.CONFIG_SCHEMA_VERSION.get() < Config.CURRENT_CONFIG_SCHEMA;
     }
 
+    public static void onConfigLoaded() {
+        if (configExisted) return;
+        if (Config.CONFIG_SCHEMA_VERSION.get() == Config.CURRENT_CONFIG_SCHEMA) return;
+        Config.CONFIG_SCHEMA_VERSION.set(Config.CURRENT_CONFIG_SCHEMA);
+        Config.SPEC.save();
+    }
+
     public static void markAccepted() {
         Config.CONFIG_SCHEMA_VERSION.set(Config.CURRENT_CONFIG_SCHEMA);
         Config.SPEC.save();
