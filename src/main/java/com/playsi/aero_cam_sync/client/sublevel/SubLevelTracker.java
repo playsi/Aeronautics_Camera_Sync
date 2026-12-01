@@ -102,4 +102,9 @@ public final class SubLevelTracker {
     public static boolean isTrackedBySable() {
         return trackedBySable;
     }
+
+    public static void reset() {
+        held = null;
+        trackedBySable = false;
+    }
 }

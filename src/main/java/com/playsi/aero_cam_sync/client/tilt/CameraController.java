@@ -95,6 +95,17 @@ public final class CameraController {
         return camera == Minecraft.getInstance().gameRenderer.getMainCamera() ? FRAME : null;
     }
 
+    public static void reset() {
+        smoothedTilt.identity();
+        wasApplyingTilt = false;
+        wallScale = 1.0f;
+        lastFirstPerson = null;
+        cameraModeChanged = false;
+        thirdPersonAllowed = false;
+        tiltSourceMod = null;
+        sourceEyeOffset = Vec3.ZERO;
+    }
+
     /**
      * Whether the tilt MECHANISM is alive this frame. {@code false} here stops foreign sources
      * too, so conditions about the ACS scenario alone belong in {@code banned} in {@code CameraMixin},

@@ -1,5 +1,7 @@
 package com.playsi.aero_cam_sync.client;
 
+import com.playsi.aero_cam_sync.client.sublevel.SubLevelTracker;
+import com.playsi.aero_cam_sync.client.tilt.CameraController;
 import com.playsi.aero_cam_sync.client.tilt.TiltSync;
 import com.playsi.aero_cam_sync.AeroCamSync;
 import com.playsi.aero_cam_sync.SideManager;
@@ -138,6 +140,8 @@ public class AeroCamSyncClient {
         SuppressionLeases.reset();
         TiltEvents.reset();
         FrameVanillaState.reset();
+        CameraController.reset();
+        SubLevelTracker.reset();
         ApiLog.resetSession();
         if (Config.DEBUG_MESSAGES.get()) {
             AeroCamSync.LOGGER.info("[AeroCamSync] Disconnected, SideManager reset");
