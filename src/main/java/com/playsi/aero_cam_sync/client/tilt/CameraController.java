@@ -354,6 +354,9 @@ public final class CameraController {
         Quaternionf vanilla = new Quaternionf(camera.rotation());
         tilt.mul(vanilla);
         camera.rotation().set(tilt);
+        camera.getLookVector().set(0f, 0f, -1f).rotate(tilt);
+        camera.getUpVector().set(0f, 1f, 0f).rotate(tilt);
+        camera.getLeftVector().set(-1f, 0f, 0f).rotate(tilt);
     }
 
     /**
