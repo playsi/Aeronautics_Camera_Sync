@@ -36,13 +36,13 @@ public abstract class PlayerDropTiltMixin {
 
         Player self = (Player) (Object) this;
         if (!(self instanceof ServerPlayer sp)) return;
-        if (!ServerTiltStore.getDropFromCamera(sp.getUUID())) return;
+        if (!ServerTiltStore.getDropFromCamera(sp)) return;
 
         ItemEntity item = cir.getReturnValue();
         if (item == null) return;
 
-        Quaternionf posTilt = ServerTiltStore.getPosTilt(sp.getUUID());
-        Quaternionf lookTilt = ServerTiltStore.getLookTilt(sp.getUUID());
+        Quaternionf posTilt = ServerTiltStore.getPosTilt(sp);
+        Quaternionf lookTilt = ServerTiltStore.getLookTilt(sp);
         if (posTilt == null && lookTilt == null) return;
 
         // The launch point is the camera's: rotation about the feet plus a foreign source's eye

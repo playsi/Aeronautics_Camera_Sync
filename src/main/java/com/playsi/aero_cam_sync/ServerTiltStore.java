@@ -1,5 +1,7 @@
 package com.playsi.aero_cam_sync;
 
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import java.util.Map;
@@ -44,7 +46,9 @@ public final class ServerTiltStore {
      * Tilt for the DIRECTION (look, projectile direction, item rays). {@code null} if camera
      * rotation is off, in which case the direction stays vanilla.
      */
-    public static Quaternionf getLookTilt(UUID playerId) {
+    public static Quaternionf getLookTilt(ServerPlayer player) {
+        if (!isConnectedPlayer(player)) return null;
+        UUID playerId = player.getUUID();
         return Boolean.TRUE.equals(rotFlags.get(playerId)) ? tilts.get(playerId) : null;
     }
 
@@ -52,7 +56,9 @@ public final class ServerTiltStore {
      * Tilt for MOVING the projectile launch point about the player's feet. {@code null} if the
      * camera position shift is off.
      */
-    public static Quaternionf getPosTilt(UUID playerId) {
+    public static Quaternionf getPosTilt(ServerPlayer player) {
+        if (!isConnectedPlayer(player)) return null;
+        UUID playerId = player.getUUID();
         return Boolean.TRUE.equals(posFlags.get(playerId)) ? tilts.get(playerId) : null;
     }
 
@@ -64,14 +70,22 @@ public final class ServerTiltStore {
      * half that flag enables. Served with the shift off, the server would score hits from a point
      * where the client has no camera.
      */
-    public static Vec3 getEyeOffset(UUID playerId) {
+    public static Vec3 getEyeOffset(ServerPlayer player) {
+        if (!isConnectedPlayer(player)) return Vec3.ZERO;
+        UUID playerId = player.getUUID();
         if (!Boolean.TRUE.equals(posFlags.get(playerId))) return Vec3.ZERO;
         Vec3 offset = eyeOffsets.get(playerId);
         return offset == null ? Vec3.ZERO : offset;
     }
 
-    public static boolean getDropFromCamera(UUID playerId) {
-        return Boolean.TRUE.equals(dropFlags.get(playerId));
+    public static boolean getDropFromCamera(ServerPlayer player) {
+        if (!isConnectedPlayer(player)) return false;
+        return Boolean.TRUE.equals(dropFlags.get(player.getUUID()));
+    }
+
+    private static boolean isConnectedPlayer(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        return server != null && server.getPlayerList().getPlayer(player.getUUID()) == player;
     }
 
     public static void onPlayerLeave(UUID playerId) {

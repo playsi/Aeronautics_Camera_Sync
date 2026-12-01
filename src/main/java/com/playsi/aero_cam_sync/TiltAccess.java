@@ -27,7 +27,7 @@ public final class TiltAccess {
             return com.playsi.aero_cam_sync.client.tilt.ClientTiltAccess.getClientLookTilt(player);
         }
         if (player instanceof ServerPlayer sp) {
-            return ServerTiltStore.getLookTilt(sp.getUUID());
+            return ServerTiltStore.getLookTilt(sp);
         }
         return null;
     }
@@ -39,7 +39,7 @@ public final class TiltAccess {
             return com.playsi.aero_cam_sync.client.tilt.ClientTiltAccess.getClientPosTilt(player);
         }
         if (player instanceof ServerPlayer sp) {
-            return ServerTiltStore.getPosTilt(sp.getUUID());
+            return ServerTiltStore.getPosTilt(sp);
         }
         return null;
     }
@@ -55,7 +55,7 @@ public final class TiltAccess {
             return com.playsi.aero_cam_sync.client.tilt.ClientTiltAccess.getClientEyeOffset(player);
         }
         if (player instanceof ServerPlayer sp) {
-            return ServerTiltStore.getEyeOffset(sp.getUUID());
+            return ServerTiltStore.getEyeOffset(sp);
         }
         return Vec3.ZERO;
     }
