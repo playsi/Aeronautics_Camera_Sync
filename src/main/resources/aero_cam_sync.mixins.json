@@ -17,6 +17,7 @@
     "client.CameraMixin",
     "client.EntityRenderEyeMixin",
     "client.FirstPersonModelTiltMixin",
+    "client.FishingTiltMixin",
     "client.PickScopeMixin",
     "client.SableEyeMixin",
     "compat.CreateBigOutlinesEyeMixin",
