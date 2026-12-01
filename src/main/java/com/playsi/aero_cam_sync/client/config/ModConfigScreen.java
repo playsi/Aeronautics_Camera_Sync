@@ -22,7 +22,6 @@ public class ModConfigScreen extends Screen {
     private static final int TAB_Y         = 22;
 
     private final Screen parent;
-    private ConfigScreenController controller;
 
     private ConfigOptionList optionList;
     private Button resetButton;
@@ -41,10 +40,9 @@ public class ModConfigScreen extends Screen {
         this.parent = parent;
 
         clientBlacklist.addAll(Config.CLIENT_BLACKLIST_IDS.get());
-        clientSnapshot = new ArrayList<>(clientBlacklist);
 
         rebuild();
-        controller.snapshotAll();
+        snapshotAll();
     }
 
     private void rebuild() {
@@ -55,20 +53,16 @@ public class ModConfigScreen extends Screen {
         categories.add(ClientBlacklistCategory.build(clientBlacklist, this::rebuildScreen));
         categories.add(RaycastCategory.build());
         categories.add(DebugCategory.build());
-
-        controller = new ConfigScreenController(categories, clientBlacklist);
     }
 
     private void rebuildScreen() {
         double scroll = optionList != null ? optionList.getScrollAmount() : 0;
-        List<String> savedClientSnapshot = new ArrayList<>(clientSnapshot);
 
         List<List<ConfigOptionList.Entry>> oldEntries = new ArrayList<>();
         for (ConfigCategory cat : categories)
             oldEntries.add(new ArrayList<>(cat.entries()));
 
         rebuild();
-        clientSnapshot = savedClientSnapshot;
 
         for (int c = 0; c < Math.min(categories.size(), oldEntries.size()); c++) {
             List<ConfigOptionList.Entry> oldList = oldEntries.get(c);
@@ -135,10 +129,8 @@ public class ModConfigScreen extends Screen {
         int btnY   = this.height - FOOTER_HEIGHT + 8;
 
         addRenderableWidget(Button.builder(
-                        Component.translatable("aero_cam_sync.configuration.btn.cancel"), btn -> {
-                            restoreAll();
-                            this.minecraft.setScreen(parent);
-                        })
+                        Component.translatable("aero_cam_sync.configuration.btn.cancel"),
+                        btn -> onClose())
                 .bounds(startX, btnY, btnW, btnH)
                 .build());
 
@@ -232,7 +224,7 @@ public class ModConfigScreen extends Screen {
 
     @Override
     public void onClose() {
-        controller.restoreAll();
+        restoreAll();
         this.minecraft.setScreen(parent);
     }
 
