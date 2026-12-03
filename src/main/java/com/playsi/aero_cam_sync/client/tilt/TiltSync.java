@@ -31,7 +31,7 @@ public final class TiltSync {
      */
     public static void sendToServer() {
         Minecraft mc = Minecraft.getInstance();
-        boolean enabled = CameraController.shouldApplyTilt();
+        boolean enabled = CameraController.shouldApplyTilt() && CameraController.isViewingSelf();
         // Two INDEPENDENT flags: camera rotation tilts the projectile and look direction, the
         // position shift moves the launch point. Either can work alone.
         //

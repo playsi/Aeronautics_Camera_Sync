@@ -5,7 +5,8 @@ import com.playsi.aero_cam_sync.client.tilt.SurfaceRaycaster;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
@@ -34,27 +35,35 @@ public final class SubLevelTracker {
      */
     private static boolean trackedBySable = false;
 
+    private static @Nullable Entity trackedEntity = null;
+
     /**
      * @param useVotes {@code false} in frames with no tilt at all, where the rule degenerates to
      *                 "whatever Sable said" rather than paying clips for an unused answer
      */
-    public static @Nullable ClientSubLevel resolve(LocalPlayer player, boolean useVotes) {
-        SubLevel answer = Sable.HELPER.getTrackingOrVehicleSubLevel(player);
+    public static @Nullable ClientSubLevel resolve(Entity entity, boolean useVotes) {
+        if (entity != trackedEntity) {
+            held = null;
+            trackedEntity = entity;
+        }
+
+        SubLevel answer = Sable.HELPER.getTrackingOrVehicleSubLevel(entity);
         ClientSubLevel sable = answer instanceof ClientSubLevel csl ? csl : null;
         trackedBySable = sable != null;
 
-        if (player.getAbilities().flying && Config.DISABLE_ON_FLYING.get()) {
+        if (entity instanceof Player player && player.getAbilities().flying
+                && Config.DISABLE_ON_FLYING.get()) {
             held = null;
             trackedBySable = false;
             return null;
         }
 
         // Nothing within ray length: bare ground must not burn clips on an empty ballot.
-        if (!useVotes || !SurfaceRaycaster.anyInReach(player)) {
+        if (!useVotes || !SurfaceRaycaster.anyInReach(entity)) {
             return settle(sable);
         }
 
-        SurfaceRaycaster.Ballot ballot = SurfaceRaycaster.cast(player, held);
+        SurfaceRaycaster.Ballot ballot = SurfaceRaycaster.cast(entity, held);
 
         ClientSubLevel leader = ballot.leader();
         if (leader != null) {
@@ -106,5 +115,6 @@ public final class SubLevelTracker {
     public static void reset() {
         held = null;
         trackedBySable = false;
+        trackedEntity = null;
     }
 }

@@ -14,6 +14,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
@@ -61,6 +62,11 @@ public final class CameraController {
     /** RAW eye offset from a foreign source; the wall clamp is applied in read. */
     private static volatile Vec3 sourceEyeOffset = Vec3.ZERO;
 
+    @javax.annotation.Nullable
+    private static Entity viewEntity = null;
+
+    private static volatile boolean viewingSelf = true;
+
     /**
      * Write handle, obtainable ONLY for the main camera. A type rather than a guard, because
      * {@code Camera#setup} runs for secondary cameras too and one recomputing {@link #wallScale}
@@ -74,7 +80,9 @@ public final class CameraController {
             FrameVanillaState.capture(camera);
         }
 
-        public void tickApplyState(float partialTick) {
+        public void tickApplyState(float partialTick, Entity cameraEntity) {
+            viewEntity = cameraEntity;
+            viewingSelf = cameraEntity == Minecraft.getInstance().player;
             applyTickState(partialTick);
         }
 
@@ -104,6 +112,18 @@ public final class CameraController {
         thirdPersonAllowed = false;
         tiltSourceMod = null;
         sourceEyeOffset = Vec3.ZERO;
+        viewEntity = null;
+        viewingSelf = true;
+    }
+
+    public static boolean isViewingSelf() {
+        return viewingSelf;
+    }
+
+    @javax.annotation.Nullable
+    private static Entity viewTarget() {
+        Entity entity = viewEntity;
+        return entity != null ? entity : Minecraft.getInstance().player;
     }
 
     /**
@@ -203,6 +223,8 @@ public final class CameraController {
         // The only thing that cuts a source off: a cutscene must take the camera whoever is
         // tilting it.
         if (SuppressionLeases.isSuppressed()) return;
+
+        if (!viewingSelf) return;
 
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
@@ -375,11 +397,11 @@ public final class CameraController {
 
         // posShiftActive(), not the setting: under a foreign source the position shifts anyway.
         if (posShiftActive() && collisionEnabled() && isFirstPerson()) {
-            LocalPlayer player = Minecraft.getInstance().player;
-            if (player != null) {
-                double feetX = Mth.lerp(partialTick, player.xOld, player.getX());
-                double feetY = Mth.lerp(partialTick, player.yOld, player.getY());
-                double feetZ = Mth.lerp(partialTick, player.zOld, player.getZ());
+            Entity viewer = viewTarget();
+            if (viewer != null) {
+                double feetX = Mth.lerp(partialTick, viewer.xOld, viewer.getX());
+                double feetY = Mth.lerp(partialTick, viewer.yOld, viewer.getY());
+                double feetZ = Mth.lerp(partialTick, viewer.zOld, viewer.getZ());
 
                 Vec3 eye = vanillaCamPos;
                 ClientSubLevel sl = SubLevelTracker.getHeldSubLevel();
@@ -392,7 +414,7 @@ public final class CameraController {
                         (float) (eye.y - feetY),
                         (float) (eye.z - feetZ));
 
-                if (cameraClear(player, eye, wallScaleCamPos(feetX, feetY, feetZ, eyeVector, 1.0f), sl, pose)) {
+                if (cameraClear(viewer, eye, wallScaleCamPos(feetX, feetY, feetZ, eyeVector, 1.0f), sl, pose)) {
                     target = 1.0f; // s = 1 is clear: no wall nearby, no need to search
                 } else {
                     // lo = 0 is the ASSUMPTION "the eye position is clear", not a check. When it
@@ -402,7 +424,7 @@ public final class CameraController {
                     for (int i = 0; i < 10; i++) {
                         float mid = (lo + hi) * 0.5f;
                         Vec3 cam = wallScaleCamPos(feetX, feetY, feetZ, eyeVector, mid);
-                        if (cameraClear(player, eye, cam, sl, pose)) lo = mid; else hi = mid;
+                        if (cameraClear(viewer, eye, cam, sl, pose)) lo = mid; else hi = mid;
                     }
                     target = lo;
                 }
@@ -438,12 +460,12 @@ public final class CameraController {
                 feetZ + off.z + extra.z * s);
     }
 
-    private static boolean cameraClear(LocalPlayer player, Vec3 eye, Vec3 cam,
+    private static boolean cameraClear(Entity viewer, Vec3 eye, Vec3 cam,
                                        ClientSubLevel sl, Pose3dc pose) {
-        Level level = player.level();
+        Level level = viewer.level();
 
-        if (blockedWorld(level, player, eye, cam)) return false;
-        if (blockedSub(sl, pose, player, eye, cam)) return false;
+        if (blockedWorld(level, viewer, eye, cam)) return false;
+        if (blockedSub(sl, pose, viewer, eye, cam)) return false;
 
         // 8 diagonal corners rather than 6 axes: axial rays miss a block the camera meets
         // corner-on, and wallScale then called the position clear at certain tilt angles.
@@ -453,15 +475,15 @@ public final class CameraController {
             double sy = (i & 2) != 0 ? R : -R;
             double sz = (i & 4) != 0 ? R : -R;
             Vec3 to = cam.add(sx, sy, sz);
-            if (blockedWorld(level, player, cam, to)) return false;
-            if (blockedSub(sl, pose, player, cam, to)) return false;
+            if (blockedWorld(level, viewer, cam, to)) return false;
+            if (blockedSub(sl, pose, viewer, cam, to)) return false;
         }
         return true;
     }
 
-    private static boolean blockedWorld(Level level, LocalPlayer player, Vec3 from, Vec3 to) {
+    private static boolean blockedWorld(Level level, Entity viewer, Vec3 from, Vec3 to) {
         ClipContext ctx = new ClipContext(from, to,
-                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player);
+                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer);
         ((ClipContextExtension) ctx).sable$setDoNotProject(true);
         // The net must stay out, or collision measures against its own output.
         ClipNet.suppress();
@@ -472,13 +494,13 @@ public final class CameraController {
         }
     }
 
-    private static boolean blockedSub(ClientSubLevel sl, Pose3dc pose, LocalPlayer player,
+    private static boolean blockedSub(ClientSubLevel sl, Pose3dc pose, Entity viewer,
                                       Vec3 from, Vec3 to) {
         if (sl == null || pose == null) return false;
         Vec3 lf = pose.transformPositionInverse(from);
         Vec3 lt = pose.transformPositionInverse(to);
         ClipContext ctx = new ClipContext(lf, lt,
-                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player);
+                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer);
         ((ClipContextExtension) ctx).sable$setDoNotProject(true);
         ClipNet.suppress();
         try {
@@ -490,12 +512,12 @@ public final class CameraController {
 
     /** @param vanillaCamPos camera position before ACS touches it */
     static Vec3 computeCameraPosition(Vec3 vanillaCamPos, float partialTick) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return vanillaCamPos;
+        Entity viewer = viewTarget();
+        if (viewer == null) return vanillaCamPos;
 
-        double feetX = Mth.lerp(partialTick, player.xOld, player.getX());
-        double feetY = Mth.lerp(partialTick, player.yOld, player.getY());
-        double feetZ = Mth.lerp(partialTick, player.zOld, player.getZ());
+        double feetX = Mth.lerp(partialTick, viewer.xOld, viewer.getX());
+        double feetY = Mth.lerp(partialTick, viewer.yOld, viewer.getY());
+        double feetZ = Mth.lerp(partialTick, viewer.zOld, viewer.getZ());
 
         Vector3f offset = effectiveTilt().transform(new Vector3f(
                 (float)(vanillaCamPos.x - feetX),
@@ -515,7 +537,7 @@ public final class CameraController {
         // rotation, and vanilla computed its zoom BEFORE that rotation, promising nothing about
         // the rotated point.
         if (collisionEnabled()) {
-            Vec3 clamped = clampToCollision(player, vanillaCamPos,
+            Vec3 clamped = clampToCollision(viewer, vanillaCamPos,
                     new Vec3(targetX, targetY, targetZ), partialTick);
             targetX = clamped.x;
             targetY = clamped.y;
@@ -526,18 +548,18 @@ public final class CameraController {
     }
 
     /** {@code anchor} is the eye, the known-safe point. Eight offset rays cover the near plane. */
-    private static Vec3 clampToCollision(LocalPlayer player, Vec3 anchor, Vec3 desired, float partialTick) {
+    private static Vec3 clampToCollision(Entity viewer, Vec3 anchor, Vec3 desired, float partialTick) {
         Vec3 delta = desired.subtract(anchor);
         double dist = delta.length();
         if (dist < 1.0e-4) return desired;
 
-        float maxDist = collisionMaxDist(player, anchor, desired, partialTick);
+        float maxDist = collisionMaxDist(viewer, anchor, desired, partialTick);
         if (maxDist >= dist) return desired;
         return anchor.add(delta.scale(maxDist / dist));
     }
 
-    private static float collisionMaxDist(LocalPlayer player, Vec3 anchor, Vec3 desired, float partialTick) {
-        Level level = player.level();
+    private static float collisionMaxDist(Entity viewer, Vec3 anchor, Vec3 desired, float partialTick) {
+        Level level = viewer.level();
         Vec3 delta = desired.subtract(anchor);
         double dist = delta.length();
         if (dist < 1.0e-4) return 0f;
@@ -566,7 +588,7 @@ public final class CameraController {
                 // WORLD. Sable @Overwrites clip and projects an origin inside a contraption AABB
                 // into the far raft, turning the ray to nonsense. doNotProject restores vanilla.
                 ClipContext ctx = new ClipContext(from, to,
-                        ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player);
+                        ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer);
                 ((ClipContextExtension) ctx).sable$setDoNotProject(true);
                 HitResult hit = level.clip(ctx);
                 if (hit.getType() != HitResult.Type.MISS) {
@@ -579,7 +601,7 @@ public final class CameraController {
                     Vec3 lFrom = subPose.transformPositionInverse(from);
                     Vec3 lTo = subPose.transformPositionInverse(to);
                     ClipContext lctx = new ClipContext(lFrom, lTo,
-                            ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player);
+                            ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer);
                     ((ClipContextExtension) lctx).sable$setDoNotProject(true);
                     HitResult lhit = subLevel.getLevel().clip(lctx);
                     if (lhit.getType() != HitResult.Type.MISS) {

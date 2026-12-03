@@ -92,6 +92,7 @@ public final class ClientTiltAccess {
     private static boolean baseAllows(Player player) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != player) return false;
+        if (!CameraController.isViewingSelf()) return false;
         if (!Config.isLoaded()) return false;
         // Not duplicating MOD_ENABLED: shouldApplyTilt() accounts for it and for a claimed frame.
         return CameraController.shouldApplyTilt();

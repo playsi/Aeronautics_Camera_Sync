@@ -6,7 +6,7 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -119,14 +119,14 @@ public final class SurfaceRaycaster {
      * A cheap AABB gate before {@link #cast}, which costs one clip per ray. Answers {@code true} if
      * Sable throws: a wasted ring is harmless next to a silently disabled tilt.
      */
-    public static boolean anyInReach(LocalPlayer player) {
-        Vec3 feet = player.position();
+    public static boolean anyInReach(Entity entity) {
+        Vec3 feet = entity.position();
         BoundingBox3d column = new BoundingBox3d(
                 feet.x - RAY_RADIUS, feet.y + offsetDown(), feet.z - RAY_RADIUS,
                 feet.x + RAY_RADIUS, feet.y + offsetUp(),   feet.z + RAY_RADIUS);
 
         try {
-            return Sable.HELPER.getAllIntersecting(player.level(), column).iterator().hasNext();
+            return Sable.HELPER.getAllIntersecting(entity.level(), column).iterator().hasNext();
         } catch (Throwable ignored) {
             return true;
         }
@@ -138,9 +138,9 @@ public final class SurfaceRaycaster {
      *
      * @param held used ONLY to colour debug rays, never counted
      */
-    public static Ballot cast(LocalPlayer player, @Nullable ClientSubLevel held) {
-        Level level = player.level();
-        Vec3 feet = player.position();
+    public static Ballot cast(Entity entity, @Nullable ClientSubLevel held) {
+        Level level = entity.level();
+        Vec3 feet = entity.position();
 
         int count = rayCount();
         Ballot ballot = new Ballot(count + 1);
@@ -150,13 +150,13 @@ public final class SurfaceRaycaster {
 
         int centerWeight = centerWeight();
         if (centerWeight > 0) {
-            cast(level, player, ballot, held, feet.x, feet.y, feet.z, up, down, centerWeight);
+            cast(level, entity, ballot, held, feet.x, feet.y, feet.z, up, down, centerWeight);
         }
 
         // No early exit on the first hit: a vote needs the whole ring.
         for (int i = 0; i < count; i++) {
             double angle = 2 * Math.PI * i / count;
-            cast(level, player, ballot, held,
+            cast(level, entity, ballot, held,
                     feet.x + Math.cos(angle) * RAY_RADIUS,
                     feet.y,
                     feet.z + Math.sin(angle) * RAY_RADIUS,
@@ -168,13 +168,13 @@ public final class SurfaceRaycaster {
 
     // Internals
 
-    private static void cast(Level level, LocalPlayer player, Ballot ballot,
+    private static void cast(Level level, Entity entity, Ballot ballot,
                              @Nullable ClientSubLevel held,
                              double x, double feetY, double z, float up, float down, int weight) {
         Vec3 from = new Vec3(x, feetY + up,   z);
         Vec3 to   = new Vec3(x, feetY + down, z);
 
-        BlockHitResult hit = clipDown(level, player, from, to);
+        BlockHitResult hit = clipDown(level, entity, from, to);
 
         // Three outcomes, not two: "met the hull" must stay distinct from "missed everything".
         ClientSubLevel owner = null;
@@ -197,12 +197,12 @@ public final class SurfaceRaycaster {
      * This runs inside {@code Camera#setup} and may not drop the frame: the clip goes through
      * Sable's overwritten path and can catch a sub-level mid-teardown.
      */
-    private static @Nullable BlockHitResult clipDown(Level level, LocalPlayer player, Vec3 from, Vec3 to) {
+    private static @Nullable BlockHitResult clipDown(Level level, Entity entity, Vec3 from, Vec3 to) {
         ClipContext ctx = new ClipContext(
                 from, to,
                 ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE,
-                player
+                entity
         );
 
         BlockHitResult hit;
