@@ -1,5 +1,7 @@
 package com.playsi.aero_cam_sync.client;
 
+import com.playsi.aero_cam_sync.client.sublevel.SubLevelTracker;
+import com.playsi.aero_cam_sync.client.tilt.CameraController;
 import com.playsi.aero_cam_sync.client.tilt.TiltSync;
 import com.playsi.aero_cam_sync.AeroCamSync;
 import com.playsi.aero_cam_sync.SideManager;
@@ -21,11 +23,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;
@@ -57,11 +61,14 @@ public class AeroCamSyncClient {
      */
     private static final boolean DEV_API_TEST = !FMLLoader.isProduction();
 
-    public AeroCamSyncClient(ModContainer container) {
+    public AeroCamSyncClient(IEventBus modEventBus, ModContainer container) {
         boolean configExisted = Files.exists(FMLPaths.CONFIGDIR.get().resolve(MODID + "-client.toml"));
         ConfigMigrationManager.setConfigExisted(configExisted);
 
         container.registerConfig(ModConfig.Type.CLIENT, Config.SPEC);
+        modEventBus.addListener(ModConfigEvent.Loading.class, event -> {
+            if (event.getConfig().getSpec() == Config.SPEC) ConfigMigrationManager.onConfigLoaded();
+        });
         container.registerExtensionPoint(IConfigScreenFactory.class,
                 (mc, parent) -> new ModConfigScreen(parent));
     }
@@ -133,6 +140,8 @@ public class AeroCamSyncClient {
         SuppressionLeases.reset();
         TiltEvents.reset();
         FrameVanillaState.reset();
+        CameraController.reset();
+        SubLevelTracker.reset();
         ApiLog.resetSession();
         if (Config.DEBUG_MESSAGES.get()) {
             AeroCamSync.LOGGER.info("[AeroCamSync] Disconnected, SideManager reset");

@@ -52,9 +52,11 @@ public abstract class CameraMixin {
         // Must stay HERE, behind the main-camera guard. Moving it to the start of the frame failed
         // twice: getEyePositionInterpolated takes the RAW eye height and kills the crouch ease, and
         // the write left this guard so a secondary camera corrupted shared state again.
-        frame.tickApplyState(partialTick);
+        frame.tickApplyState(partialTick, entity);
 
         if (mc.player == null) return;
+
+        boolean viewingSelf = entity == mc.player;
 
         float deltaTime = mc.getTimer().getRealtimeDeltaTicks();
 
@@ -71,18 +73,18 @@ public abstract class CameraMixin {
         boolean banned =
                 !Config.MOD_ENABLED.get()
                 || !(CameraController.isThirdPersonAllowed() || mc.options.getCameraType().isFirstPerson())
-                || (mc.player != null && mc.player.getVehicle() != null)
+                || entity.getVehicle() != null
                 || SuppressionLeases.isSuppressed()
-                || (Config.CLIENT_BLACKLIST_ENABLED.get() &&
+                || (viewingSelf && Config.CLIENT_BLACKLIST_ENABLED.get() &&
                         BlacklistHandle.holdBannedItem(Config.CLIENT_BLACKLIST_IDS.get()))
-                || (Config.AUTO_DISABLE_FOR_RAYCAST_ITEMS.get() &&
+                || (viewingSelf && Config.AUTO_DISABLE_FOR_RAYCAST_ITEMS.get() &&
                         SideManager.isClientOnly() &&
                         BlacklistHandle.holdRaycastItem());
 
         // The ray ring lives inside resolve, so the debug ray list is cleared BEFORE it.
         DebugRayRenderer.clear();
 
-        ClientSubLevel subLevel = SubLevelTracker.resolve(mc.player, !banned);
+        ClientSubLevel subLevel = SubLevelTracker.resolve(entity, !banned);
 
         SubLevelHandoverProbe.sample(subLevel, partialTick);
 

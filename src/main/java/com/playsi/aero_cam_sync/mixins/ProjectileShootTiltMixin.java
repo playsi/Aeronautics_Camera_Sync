@@ -34,8 +34,8 @@ public abstract class ProjectileShootTiltMixin {
         if (!(shooter instanceof ServerPlayer sp)) return;
 
         // Two independent flags: camera rotation (direction) and position shift (launch point).
-        Quaternionf lookTilt = ServerTiltStore.getLookTilt(sp.getUUID());
-        Quaternionf posTilt  = ServerTiltStore.getPosTilt(sp.getUUID());
+        Quaternionf lookTilt = ServerTiltStore.getLookTilt(sp);
+        Quaternionf posTilt  = ServerTiltStore.getPosTilt(sp);
         if (lookTilt == null && posTilt == null) return; // nothing to change, let vanilla run
 
         Projectile self = (Projectile) (Object) this;

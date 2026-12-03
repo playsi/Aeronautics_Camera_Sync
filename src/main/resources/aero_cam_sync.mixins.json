@@ -7,19 +7,24 @@
   "mixins": [
     "EntityLookMixin",
     "ProjectileShootTiltMixin",
+    "CrossbowTiltMixin",
     "ItemPovTiltMixin",
     "PlayerDropTiltMixin",
     "CreateRaycastTiltMixin",
     "ClipNetMixin",
-    "compat.SimulatedStaffGoalMixin"
+    "compat.SimulatedStaffGoalMixin",
+    "compat.SimulatedSteeringWheelEyeMixin"
   ],
   "client": [
     "client.CameraMixin",
     "client.EntityRenderEyeMixin",
     "client.FirstPersonModelTiltMixin",
+    "client.FishingTiltMixin",
     "client.PickScopeMixin",
     "client.SableEyeMixin",
     "compat.CreateBigOutlinesEyeMixin",
+    "compat.CreateChainConveyorEyeMixin",
+    "compat.CreateChainPackageEyeMixin",
     "compat.CreateSuperGlueEyeMixin",
     "compat.CutThroughDistanceMixin",
     "compat.SimulatedHoneyGlueEyeMixin",
