@@ -7,9 +7,12 @@ import com.playsi.aero_cam_sync.apiimpl.TiltSources;
 import com.playsi.aero_cam_sync.client.camera.FrameVanillaState;
 import com.playsi.aero_cam_sync.client.config.Config;
 import com.playsi.aero_cam_sync.client.sublevel.SubLevelTracker;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,6 +24,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Smoothed terrain tilt, and its application to the vanilla camera. State is static because there
@@ -404,17 +410,17 @@ public final class CameraController {
                 double feetZ = Mth.lerp(partialTick, viewer.zOld, viewer.getZ());
 
                 Vec3 eye = vanillaCamPos;
-                ClientSubLevel sl = SubLevelTracker.getHeldSubLevel();
-                Pose3dc pose = null;
-                try { if (sl != null) pose = sl.renderPose(partialTick); }
-                catch (Throwable ignored) { pose = null; }
 
                 Vector3f eyeVector = new Vector3f(
                         (float) (eye.x - feetX),
                         (float) (eye.y - feetY),
                         (float) (eye.z - feetZ));
 
-                if (cameraClear(viewer, eye, wallScaleCamPos(feetX, feetY, feetZ, eyeVector, 1.0f), sl, pose)) {
+                Vec3 feet = new Vec3(feetX, feetY, feetZ);
+                double reach = eyeVector.length() + sourceEyeOffset.length() + 0.5;
+                List<NearbySubLevel> subs = nearbySubLevels(viewer.level(), feet, feet, reach, partialTick);
+
+                if (cameraClear(viewer, eye, wallScaleCamPos(feetX, feetY, feetZ, eyeVector, 1.0f), subs)) {
                     target = 1.0f; // s = 1 is clear: no wall nearby, no need to search
                 } else {
                     // lo = 0 is the ASSUMPTION "the eye position is clear", not a check. When it
@@ -424,7 +430,7 @@ public final class CameraController {
                     for (int i = 0; i < 10; i++) {
                         float mid = (lo + hi) * 0.5f;
                         Vec3 cam = wallScaleCamPos(feetX, feetY, feetZ, eyeVector, mid);
-                        if (cameraClear(viewer, eye, cam, sl, pose)) lo = mid; else hi = mid;
+                        if (cameraClear(viewer, eye, cam, subs)) lo = mid; else hi = mid;
                     }
                     target = lo;
                 }
@@ -460,12 +466,40 @@ public final class CameraController {
                 feetZ + off.z + extra.z * s);
     }
 
-    private static boolean cameraClear(Entity viewer, Vec3 eye, Vec3 cam,
-                                       ClientSubLevel sl, Pose3dc pose) {
+    private record NearbySubLevel(ClientSubLevel subLevel, Pose3dc pose) {}
+
+    private static List<NearbySubLevel> nearbySubLevels(Level level, Vec3 a, Vec3 b, double margin,
+                                                        float partialTick) {
+        List<NearbySubLevel> result = new ArrayList<>(2);
+        BoundingBox3d box = new BoundingBox3d(
+                Math.min(a.x, b.x) - margin, Math.min(a.y, b.y) - margin, Math.min(a.z, b.z) - margin,
+                Math.max(a.x, b.x) + margin, Math.max(a.y, b.y) + margin, Math.max(a.z, b.z) + margin);
+        try {
+            for (SubLevel subLevel : Sable.HELPER.getAllIntersecting(level, box)) {
+                addNearby(result, subLevel, partialTick);
+            }
+        } catch (Throwable ignored) {
+            result.clear();
+            addNearby(result, SubLevelTracker.getHeldSubLevel(), partialTick);
+        }
+        return result;
+    }
+
+    private static void addNearby(List<NearbySubLevel> out, @javax.annotation.Nullable SubLevel subLevel,
+                                  float partialTick) {
+        if (!(subLevel instanceof ClientSubLevel client)) return;
+        try {
+            Pose3dc pose = client.renderPose(partialTick);
+            if (pose != null) out.add(new NearbySubLevel(client, pose));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static boolean cameraClear(Entity viewer, Vec3 eye, Vec3 cam, List<NearbySubLevel> subs) {
         Level level = viewer.level();
 
         if (blockedWorld(level, viewer, eye, cam)) return false;
-        if (blockedSub(sl, pose, viewer, eye, cam)) return false;
+        if (blockedSubs(subs, viewer, eye, cam)) return false;
 
         // 8 diagonal corners rather than 6 axes: axial rays miss a block the camera meets
         // corner-on, and wallScale then called the position clear at certain tilt angles.
@@ -476,9 +510,16 @@ public final class CameraController {
             double sz = (i & 4) != 0 ? R : -R;
             Vec3 to = cam.add(sx, sy, sz);
             if (blockedWorld(level, viewer, cam, to)) return false;
-            if (blockedSub(sl, pose, viewer, cam, to)) return false;
+            if (blockedSubs(subs, viewer, cam, to)) return false;
         }
         return true;
+    }
+
+    private static boolean blockedSubs(List<NearbySubLevel> subs, Entity viewer, Vec3 from, Vec3 to) {
+        for (NearbySubLevel sub : subs) {
+            if (blockedSub(sub.subLevel(), sub.pose(), viewer, from, to)) return true;
+        }
+        return false;
     }
 
     private static boolean blockedWorld(Level level, Entity viewer, Vec3 from, Vec3 to) {
@@ -564,11 +605,7 @@ public final class CameraController {
         double dist = delta.length();
         if (dist < 1.0e-4) return 0f;
 
-        ClientSubLevel subLevel = SubLevelTracker.getHeldSubLevel();
-        Pose3dc subPose = null;
-        try {
-            if (subLevel != null) subPose = subLevel.renderPose(partialTick);
-        } catch (Throwable ignored) { subPose = null; }
+        List<NearbySubLevel> subs = nearbySubLevels(level, anchor, desired, 0.5, partialTick);
 
         float maxDist = (float) dist;
 
@@ -597,13 +634,13 @@ public final class CameraController {
                 }
 
                 // SUB-LEVEL. The pose is a rigid transform, so local distance == world distance.
-                if (subPose != null) {
-                    Vec3 lFrom = subPose.transformPositionInverse(from);
-                    Vec3 lTo = subPose.transformPositionInverse(to);
+                for (NearbySubLevel sub : subs) {
+                    Vec3 lFrom = sub.pose().transformPositionInverse(from);
+                    Vec3 lTo = sub.pose().transformPositionInverse(to);
                     ClipContext lctx = new ClipContext(lFrom, lTo,
                             ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer);
                     ((ClipContextExtension) lctx).sable$setDoNotProject(true);
-                    HitResult lhit = subLevel.getLevel().clip(lctx);
+                    HitResult lhit = sub.subLevel().getLevel().clip(lctx);
                     if (lhit.getType() != HitResult.Type.MISS) {
                         float d = (float) lhit.getLocation().distanceTo(lFrom);
                         if (d < maxDist) maxDist = d;
